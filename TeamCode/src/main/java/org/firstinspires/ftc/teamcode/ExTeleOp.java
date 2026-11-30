@@ -18,7 +18,7 @@ public class ExTeleOp extends OpMode {
 
     private Follower follower;
     private DcMotor intake;
-    private DcMotor cycler;
+    // private DcMotor cycler;
     private DcMotorEx flywheel;
     
     // used to see if a button has JUST BEEN pressed, mainly for toggling things like flywheel or slowmode
@@ -55,7 +55,9 @@ public class ExTeleOp extends OpMode {
         follower = Constants.create(hardwareMap);
 
         intake = hardwareMap.get(DcMotor.class, "intake");
-        cycler = hardwareMap.get(DcMotor.class, "cycler");
+
+        // no cycler anymore
+        // cycler = hardwareMap.get(DcMotor.class, "cycler");
 
         flywheel = hardwareMap.get(DcMotorEx.class, "flywheel");
         flywheel.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
@@ -144,14 +146,15 @@ public class ExTeleOp extends OpMode {
 
         // #region 
         // set to zero by default
-        cycler.setPower(0.0);
+        // cycler.setPower(0.0);
         intake.setPower(0.0);
         
         // if either driver wants to back intake or cycler, that takes priority
         if (gamepad1.right_bumper || gamepad1.left_bumper || gamepad2.right_bumper || gamepad2.left_bumper) {
             // right bumper to back cycler
             if (gamepad1.right_bumper || gamepad2.right_bumper) {
-                cycler.setPower(1.0);
+                // cycler.setPower(1.0);
+                // TODO: add indexer going backwards
             }
             // left bumper to back intake
             if (gamepad1.left_bumper || gamepad2.left_bumper) {
@@ -161,7 +164,8 @@ public class ExTeleOp extends OpMode {
         }
         // normal cycler use turns BOTH cycler and intake on
         else if (gamepad1.right_trigger_pressed) {
-            cycler.setPower(-1.0);
+            // cycler.setPower(-1.0);
+            // TODO: make indexer shoot
             intake.setPower(-1.0);
         }
         // normal intake use, only turns intake on
