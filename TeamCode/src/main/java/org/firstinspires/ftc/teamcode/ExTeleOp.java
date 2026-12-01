@@ -1,5 +1,8 @@
 package org.firstinspires.ftc.teamcode;
 
+import java.util.Arrays;
+import java.util.List;
+
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.Gamepad;
@@ -13,6 +16,11 @@ import com.pedropathing.drivetrain.DrivePowers;
 import com.pedropathing.follower.ManualDrive;
 import com.pedropathing.math.Pose;
 
+import com.qualcomm.hardware.limelightvision.LLResult;
+import com.qualcomm.hardware.limelightvision.LLResultTypes;
+import com.qualcomm.hardware.limelightvision.LLStatus;
+import com.qualcomm.hardware.limelightvision.Limelight3A;
+
 @TeleOp(name = "Test TeleOp")
 public class ExTeleOp extends OpMode {
 
@@ -21,10 +29,16 @@ public class ExTeleOp extends OpMode {
     // private DcMotor cycler;
     private DcMotorEx flywheel;
     
+    private Limelight3A limelight;
+
+    private final double LIMELIGHT_PITCH_DEG = 42;
+    private final double LIMELIGHT_HEIGHT_IN = 14.5;
+
     // used to see if a button has JUST BEEN pressed, mainly for toggling things like flywheel or slowmode
     private Gamepad prevGamepad1 = new Gamepad();
     private Gamepad prevGamepad2 = new Gamepad();
 
+    
     private double flywheelTargetVelocity       = 1350.0;
     private double flywheelVelocity             = 0.0;
     // the limits on flywheel power that gamepad 2 can change
@@ -47,6 +61,8 @@ public class ExTeleOp extends OpMode {
     // true when flywheel has JUST BEEN turned off, then goes to false when flywheel is about half of target velocity (so flywheelReady won't toggle on right after it is turned off)
     boolean flywheelDecreasing = false;
 
+    boolean autoaiming = false;
+
     
     
 
@@ -67,9 +83,14 @@ public class ExTeleOp extends OpMode {
 
         flywheelRunning = false;
 
+        limelight = hardwareMap.get(Limelight3A.class, "limelight");
+        limelight.setPollRateHz(100); // This sets how often we ask Limelight for data (100 times per second)
+        limelight.pipelineSwitch(0);
+        limelight.start(); // This tells Limelight to start looking!
+
         // gamepad roles:
         //      1 (yellow): main driver, controls movement + intake/shooting
-        //      2 (purple): secondary driver, controls flywheel power + a few other things
+        //      2 (blue):   secondary driver, controls flywheel power + a few other things
         gamepad1.setLedColor(255.0, 210.0, 0.0, Gamepad.LED_DURATION_CONTINUOUS);
         gamepad2.setLedColor(0.0, 0.0, 255.0, Gamepad.LED_DURATION_CONTINUOUS);
     }
@@ -77,7 +98,7 @@ public class ExTeleOp extends OpMode {
     @Override
     public void loop() {
         
-        // either driver hitting options resets heading for pedro
+        // either driver hitting options resets heading for pedro ("zeros" the robot)
         if (gamepad1.options || gamepad2.options) {
             follower.setHeading(0);
             follower.hold(follower.pose());
@@ -90,8 +111,22 @@ public class ExTeleOp extends OpMode {
             }
         }
 
-        //#region FLYWHEEL
+        // reset heading and position (coordinates offset by 9 in each to make it the robot's center)
+        if (gamepad1.share || gamepad2.share) {
+            follower.setHeading(0);
+            follower.setX(9.0);
+            follower.setY(9.0);
+            follower.hold(follower.pose());
+            if (gamepad1.share) {
+                gamepad1.rumble(200);
+            }
+            if (gamepad2.share) {
+                gamepad2.rumble(200);
+            }
+        }
 
+
+        //#region FLYWHEEL
 
         // FLYWHEEL CONTROL LOGIC
         
@@ -143,69 +178,119 @@ public class ExTeleOp extends OpMode {
 
         //#endregion
 
-
-        // #region 
-        // set to zero by default
-        // cycler.setPower(0.0);
-        intake.setPower(0.0);
+        //#region INTAKE
         
-        // if either driver wants to back intake or cycler, that takes priority
-        if (gamepad1.right_bumper || gamepad1.left_bumper || gamepad2.right_bumper || gamepad2.left_bumper) {
-            // right bumper to back cycler
-            if (gamepad1.right_bumper || gamepad2.right_bumper) {
-                // cycler.setPower(1.0);
-                // TODO: add indexer going backwards
-            }
-            // left bumper to back intake
-            if (gamepad1.left_bumper || gamepad2.left_bumper) {
-                intake.setPower(1.0);
-            }
-
-        }
-        // normal cycler use turns BOTH cycler and intake on
-        else if (gamepad1.right_trigger_pressed) {
-            // cycler.setPower(-1.0);
-            // TODO: make indexer shoot
-            intake.setPower(-1.0);
+        // if either driver wants to back intake, that takes priority
+        if (gamepad1.left_bumper || gamepad2.left_bumper) {
+            intake.setPower(1.0);
         }
         // normal intake use, only turns intake on
         else if (gamepad1.left_trigger_pressed) {
             intake.setPower(-1.0);
+        } else {
+            intake.setPower(0.0);
+        }
+
+        //#endregion
+
+        //#region AUTOAIM
+        double aimTx = 0.0;
+        double aimTy = 0.0;
+
+        double autoaimTurn = 0.0;
+
+        LLResult result = limelight.getLatestResult();
+        if (result != null && result.isValid()) {
+            List<Integer> targetIds = Arrays.asList(34, 35, 36, 37);
+
+            double weightedTx = 0.0;
+            double weightedTy = 0.0;
+            double weightedDist = 0.0;
+
+            double totalWeight = 0.0;
+            double distanceMeters = 0.0;
+
+            int numTagsVisible = 0;
+
+            for (LLResultTypes.FiducialResult tag : result.getFiducialResults()) {
+                int id = tag.getFiducialId();
+                if (!targetIds.contains(id)) {
+                    continue;
+                }
+                double tx = tag.getTargetXDegrees();
+                double ty = tag.getTargetYDegrees();
+                double ta = tag.getTargetArea();
+
+                weightedTx += tx * ta;
+                weightedTy += ty * ta;
+                
+                totalWeight += ta;
+                
+                numTagsVisible++;
+            }
+
+            if (totalWeight > 0) {
+                aimTx = weightedTx / totalWeight;
+                aimTy = weightedTy / totalWeight;
+
+
+                distanceMeters = 1;
+
+                telemetry.addData("aimTx", aimTx);
+                telemetry.addData("distance", distanceMeters);
+                telemetry.addData("num tags seen", numTagsVisible);
+            }
+
+        } else {
+            telemetry.addData("Limelight", "No Targets");
         }
 
 
-        
+        telemetry.addData("ll null", result == null);
+        telemetry.addData("ll valid", result != null && result.isValid());
 
-        // if (flywheelReady) {
-        //     gamepad1.rumble(0.05, 0.05, Gamepad.RUMBLE_DURATION_CONTINUOUS);
-        // }
-        // else {
-        //     gamepad1.stopRumble();
-        // }
+        if (gamepad1.right_trigger_pressed) {
+            autoaiming = true;
 
+            autoaimTurn = aimTx * 0.02;
+            autoaimTurn = autoaimTurn > 1.0 ? 1.0 : (autoaimTurn < -1.0 ? -1.0 : autoaimTurn);
+            // autoaimTurn = (Math.abs(autoaimTurn) < 0.1) ? 0.0 : autoaimTurn;
 
+            telemetry.addData("aa turn", autoaimTurn);
+            
+
+        } else {
+            autoaiming = false;
+        }
+
+        //#endregion
+
+        // slowmode toggle
         if (gamepad1.triangle && !prevGamepad1.triangle) {
             slowmodeOn = !slowmodeOn;
             gamepad1.rumble(200);
         }
 
+        // if slowmode on, the input multiplier is the slowmode power constant, else one (no effect)
         inputMultiplier = slowmodeOn ? SLOWMODE_POWER : 1.0; 
 
+
+        // update pedro driving with stick values and current heading
         DrivePowers powers = ManualDrive.fieldCentric(
                 -gamepad1.left_stick_y * inputMultiplier,
                 -gamepad1.left_stick_x * inputMultiplier,
-                -gamepad1.right_stick_x * inputMultiplier,
+                (autoaiming ? -autoaimTurn : (-gamepad1.right_stick_x * inputMultiplier)),
                 follower.pose().heading()
         );
 
+        // drive normally, but hold in place (pedro autocorrect) when not moving
         ManualDrive.driveOrHold(follower, powers);
         follower.update();
 
-        Pose robotPose = follower.pose(); // returns a Pose object
-
+        //#region TELEMETRY
+        Pose robotPose = follower.pose(); // getting position
 
         flywheelVelocity = flywheel.getVelocity();
-
 
         telemetry.addLine("STATUS:"); 
         telemetry.addData("  Slow Mode", slowmodeOn ? "ON" : "OFF"); 
@@ -221,8 +306,15 @@ public class ExTeleOp extends OpMode {
         telemetry.addData("  Flywheel Actual Power (ticks/s)", "%.1f", flywheelVelocity); 
         // telemetry.addData("  Flywheel Status", (Math.abs(flywheelVelocity - flywheelTargetVelocity) < 40) ? "READY" : ""); 
         telemetry.addLine("---");
+        //#endregion
 
-        
+
+
+        // copy gamepad states for next loop cycle. lets us toggle settings by comparing a buttons current and previous states
+       
+        // ex.  (gamepad1.a and not gamepad1.a) means it has JUST BEEN pressed, and we can do something.
+        //       otherwise if we just do a simple (gamepad1.a) check, the setting will be toggled many times
+        //       because buttons are held down for more than one robot loop cycle
         prevGamepad1.copy(gamepad1);
         prevGamepad2.copy(gamepad2);
     }
