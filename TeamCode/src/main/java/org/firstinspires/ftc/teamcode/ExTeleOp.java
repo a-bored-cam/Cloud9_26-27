@@ -43,7 +43,7 @@ public class ExTeleOp extends OpMode {
     private double flywheelVelocity             = 0.0;
     // the limits on flywheel power that gamepad 2 can change
     private final double FLYWHEEL_MAX_VELOCITY  = 1500.0;
-    private final double FLYWHEEL_MIN_VELOCITY  = 1200.0;
+    private final double FLYWHEEL_MIN_VELOCITY  = 1000.0;
     // the increments that gamepad 2 can change flywheel by
     private final double FLYWHEEL_INCREMENT     = 25.0;
 
