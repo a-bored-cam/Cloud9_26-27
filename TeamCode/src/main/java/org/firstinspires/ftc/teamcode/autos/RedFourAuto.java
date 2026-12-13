@@ -1,7 +1,5 @@
 package org.firstinspires.ftc.teamcode.autos;
 
-import org.firstinspires.ftc.teamcode.*;;;
-
 import org.firstinspires.ftc.teamcode.OpModeStorage;
 
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
@@ -13,6 +11,7 @@ import com.pedropathing.follower.Follower;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
 import org.firstinspires.ftc.teamcode.pedro.Constants;
+import org.firstinspires.ftc.teamcode.pedro.Coords;
 
 import com.pedropathing.drivetrain.DrivePowers;
 import com.pedropathing.follower.ManualDrive;
@@ -25,7 +24,7 @@ import static com.pedropathing.api.Paths.*;
 import com.pedropathing.paths.Path;
 
 
-@Autonomous
+@Autonomous(name = "RED 4 Ball")
 public class RedFourAuto extends OpMode {
     private Follower follower;
     private DcMotor intake;
@@ -34,12 +33,11 @@ public class RedFourAuto extends OpMode {
 
     private final PoseFactory p = PoseFactory.degrees(); // the factory we added before, we are still at the top of the class
 
-    private final Pose startPose = p.of(24, 24, 0);
-    private final Pose park = p.of(48, 48, 90);
-
-
     @Override
     public void init() {
+        Pose startPose = Coords.pose(24, 24, 0);
+        Pose scorePose = Coords.pose(48, 48, 0);
+        Pose parkPose  = Coords.pose(72, 48, 0);
 
         follower = Constants.create(hardwareMap);
 
@@ -65,5 +63,6 @@ public class RedFourAuto extends OpMode {
     @Override
     public void stop() {
         OpModeStorage.autonomousEndPose = follower.pose(); //saves your position in that file
+        OpModeStorage.onRedTeam = true;
     }
 }

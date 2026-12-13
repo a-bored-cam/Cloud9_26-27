@@ -15,6 +15,8 @@ import org.firstinspires.ftc.robotcore.external.Telemetry.DisplayFormat;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
+import org.firstinspires.ftc.teamcode.pedro.Coords;
+
 import com.pedropathing.drivetrain.DrivePowers;
 import com.pedropathing.follower.ManualDrive;
 import com.pedropathing.math.Pose;
@@ -25,8 +27,8 @@ import com.qualcomm.hardware.limelightvision.Limelight3A;
 
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 
-@TeleOp(name = "Test TeleOp")
-public class ExTeleOp extends OpMode {
+@TeleOp(name = "TeleOp")
+public class BaseTeleOp extends OpMode {
 
     private Follower follower;
     private DcMotor intake;

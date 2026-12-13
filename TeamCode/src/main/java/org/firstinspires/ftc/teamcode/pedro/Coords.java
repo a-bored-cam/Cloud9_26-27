@@ -1,7 +1,7 @@
 package org.firstinspires.ftc.teamcode.pedro;
 
 import com.pedropathing.math.Pose;
-import com.pedropathing.math.PoseFactory;
+import com.pedropathing.api.PoseFactory;
 
 public class Coords {
     private static final PoseFactory factory = PoseFactory.degrees();
