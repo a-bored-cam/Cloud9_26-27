@@ -1,4 +1,8 @@
-package org.firstinspires.ftc.teamcode;
+package org.firstinspires.ftc.teamcode.autos;
+
+import org.firstinspires.ftc.teamcode.*;;;
+
+import org.firstinspires.ftc.teamcode.OpModeStorage;
 
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
@@ -16,9 +20,13 @@ import com.pedropathing.math.Pose;
 
 import com.pedropathing.api.PoseFactory;
 
+import static com.pedropathing.api.Paths.*;
+
+import com.pedropathing.paths.Path;
+
 
 @Autonomous
-public class ExampleAuto extends OpMode {
+public class RedFourAuto extends OpMode {
     private Follower follower;
     private DcMotor intake;
     private DcMotor flywheel;
@@ -34,6 +42,8 @@ public class ExampleAuto extends OpMode {
     public void init() {
 
         follower = Constants.create(hardwareMap);
+
+        follower.setPose(startPose);
 
         intake = hardwareMap.get(DcMotor.class, "intake");
         flywheel = hardwareMap.get(DcMotor.class, "flywheel");
@@ -51,5 +61,9 @@ public class ExampleAuto extends OpMode {
     @Override 
     public void loop() {
 
+    }
+    @Override
+    public void stop() {
+        OpModeStorage.autonomousEndPose = follower.pose(); //saves your position in that file
     }
 }
